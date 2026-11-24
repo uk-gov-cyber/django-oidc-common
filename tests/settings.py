@@ -53,5 +53,6 @@ OIDC_OP_JWKS_ENDPOINT = f"{REALM_URL}/protocol/openid-connect/certs"
 OIDC_OP_LOGOUT_ENDPOINT = f"{REALM_URL}/protocol/openid-connect/logout"
 OIDC_VERIFY_SSL = True
 OIDC_STORE_ID_TOKEN = True
+OIDC_USE_PKCE = True
 
 SSO_MODE = "both"

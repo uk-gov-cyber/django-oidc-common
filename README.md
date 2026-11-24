@@ -131,7 +131,24 @@ specific to each app:
 | `OIDC_OP_LOGOUT_ENDPOINT` | `f"{REALM_URL}/protocol/openid-connect/logout"` |
 | `OIDC_VERIFY_SSL` | `True`, except in local development against a self-signed Keycloak |
 | `OIDC_STORE_ID_TOKEN = True` | Required, so that `logout()` can send `id_token_hint` |
+| `OIDC_USE_PKCE = True` | Required once Keycloak requires PKCE of the app's client (security review H3); harmless before. Check `oidc_common.W001` warns while it's off |
 | `SSO_MODE`, `PORTAL_URL` | See above |
+
+### Hub and spoke
+
+Each app signs in to its own spoke realm, such as `GCU`. The spoke sends the
+browser on to the `user-hub` realm, where people have their one account and
+password, and back again. The app never talks to the hub:
+
+- `REALM_URL` and every `OIDC_OP_*` endpoint use the spoke realm, never
+  `user-hub`. Tokens and logout tokens are issued by the spoke.
+- `sub` is the person's account in the spoke. It's created the first time they
+  sign in through the hub, so it's new for everyone after the move to the hub,
+  and an app can't add someone to a group before their first sign-in. The
+  portal can invite them instead: it makes their hub account and a linked
+  spoke account straight away.
+- Signing out of the hub ends every spoke session, and each spoke sends its
+  apps a back-channel logout, which `/oidc/backchannel-logout/` handles.
 
 `mozilla_django_oidc` also needs `OIDC_OP_AUTHORIZATION_ENDPOINT`,
 `OIDC_OP_TOKEN_ENDPOINT` and `OIDC_OP_USER_ENDPOINT`.

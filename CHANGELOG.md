@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New system check `oidc_common.W001`: a warning when `OIDC_USE_PKCE` isn't
+  `True`. Keycloak is to require PKCE (S256) of every GCU client, and without
+  it sign-in fails. No code paths or migrations changed.
+- README: apps sign in to their own spoke realm (for example GCU), which sends
+  people to the `user-hub` realm to sign in. `REALM_URL` is the spoke, never
+  the hub, and `sub` is the person's account in the spoke.
+
 ## 0.2.0
 
 - New `oidc_common.bearer`: `BearerTokenVerifier` and the
