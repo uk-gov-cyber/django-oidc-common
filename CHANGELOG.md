@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Changes who can sign in.** `KeycloakOIDCBackend` now refuses sign-in
+  unless the access token has the client role `OIDC_REQUIRED_ROLE` (default
+  `"access"`) on the app's own client. Before upgrading, check that everyone
+  who should get in has `<client>/access`, for example through the app's users
+  group, and that the client's default scopes include `roles`. Set
+  `OIDC_REQUIRED_ROLE = None` to keep the old behaviour; new check
+  `oidc_common.W002` then warns. No migrations.
 - New system check `oidc_common.W001`: a warning when `OIDC_USE_PKCE` isn't
   `True`. Keycloak is to require PKCE (S256) of every GCU client, and without
   it sign-in fails. No code paths or migrations changed.

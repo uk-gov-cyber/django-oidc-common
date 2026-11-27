@@ -16,3 +16,21 @@ def pkce_enabled(app_configs, **kwargs):
             id="oidc_common.W001",
         )
     ]
+
+
+@register()
+def role_required(app_configs, **kwargs):
+    """Warn when OIDC_REQUIRED_ROLE is off, so anyone in the realm can sign in."""
+    from .auth import required_role
+
+    if required_role():
+        return []
+    return [
+        Warning(
+            "OIDC_REQUIRED_ROLE is off, so everyone who can sign in to the "
+            "realm can sign in to this app. (with a hub, everyone in user-hub)",
+            hint="Remove OIDC_REQUIRED_ROLE to require the client's 'access' "
+            "role, or set it to the client role this app needs.",
+            id="oidc_common.W002",
+        )
+    ]

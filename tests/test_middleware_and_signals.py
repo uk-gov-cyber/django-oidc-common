@@ -1,9 +1,11 @@
 from unittest import mock
 
+import jwt
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import user_logged_in
-from django.test import RequestFactory
+from django.core.exceptions import SuspiciousOperation
+from django.test import RequestFactory, override_settings
 
 from oidc_common.auth import KeycloakOIDCBackend
 from oidc_common.models import OIDCSession
@@ -28,21 +30,71 @@ def _request_with_session():
     return request
 
 
-def test_backend_stashes_sid_and_sub():
+def _access_token(roles_by_client):
+    """An access token as Keycloak shapes it; the backend doesn't check its signature."""
+    return jwt.encode(
+        {"resource_access": {c: {"roles": r} for c, r in roles_by_client.items()}},
+        "unused-test-key-not-checked-by-the-backend",
+        algorithm="HS256",
+    )
+
+
+def _sign_in(access_token):
     request = _request_with_session()
     backend = KeycloakOIDCBackend()
     backend.request = request
-
     with mock.patch(
         "mozilla_django_oidc.auth.OIDCAuthenticationBackend.get_or_create_user",
         return_value="user",
     ) as parent:
-        result = backend.get_or_create_user("at", "it", {"sid": "s1", "sub": "u1"})
+        result = backend.get_or_create_user(access_token, "it", {"sid": "s1", "sub": "u1"})
+    return request, parent, result
+
+
+def test_backend_stashes_sid_and_sub():
+    request, parent, result = _sign_in(_access_token({"test-client": ["access"]}))
 
     assert result == "user"
     parent.assert_called_once()
     assert request.session["oidc_sid"] == "s1"
     assert request.session["oidc_sub"] == "u1"
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        _access_token({}),
+        _access_token({"test-client": ["admin"]}),
+        # The role on another app's client doesn't count.
+        _access_token({"other-client": ["access"]}),
+        "not-a-jwt",
+        None,
+    ],
+)
+def test_backend_refuses_without_access_role(token):
+    with pytest.raises(SuspiciousOperation):
+        _sign_in(token)
+
+
+def test_refused_sign_in_leaves_no_session_mapping():
+    request = _request_with_session()
+    backend = KeycloakOIDCBackend()
+    backend.request = request
+    with pytest.raises(SuspiciousOperation):
+        backend.get_or_create_user(_access_token({}), "it", {"sid": "s1", "sub": "u1"})
+    assert "oidc_sub" not in request.session
+
+
+@override_settings(OIDC_REQUIRED_ROLE="editor")
+def test_backend_uses_configured_role():
+    with pytest.raises(SuspiciousOperation):
+        _sign_in(_access_token({"test-client": ["access"]}))
+    assert _sign_in(_access_token({"test-client": ["editor"]}))[2] == "user"
+
+
+@override_settings(OIDC_REQUIRED_ROLE=None)
+def test_backend_lets_anyone_in_when_turned_off():
+    assert _sign_in(_access_token({}))[2] == "user"
 
 
 @pytest.mark.django_db
