@@ -1,9 +1,15 @@
 # django-oidc-common
 
 A reusable Django app that provides the Keycloak OIDC plumbing shared by our
-Django apps: login session tracking, logout, and OIDC back-channel logout.
+Django apps login 'session tracking', 'logout', and 'OIDC back-channel logout'.
+
 With it, a new app chooses how it is reached with one setting, instead of
 copying the login and logout code.
+
+# PUBLIC
+```
+This repository incorportates common code will be incorporated into the applications using the GCU authentication flow and therefore MUST be public.
+```
 
 ## Install
 
