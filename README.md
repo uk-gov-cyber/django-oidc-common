@@ -131,7 +131,44 @@ specific to each app:
 | `OIDC_OP_LOGOUT_ENDPOINT` | `f"{REALM_URL}/protocol/openid-connect/logout"` |
 | `OIDC_VERIFY_SSL` | `True`, except in local development against a self-signed Keycloak |
 | `OIDC_STORE_ID_TOKEN = True` | Required, so that `logout()` can send `id_token_hint` |
+| `OIDC_USE_PKCE = True` | Required once Keycloak requires PKCE of the app's client (security review H3); harmless before. Check `oidc_common.W001` warns while it's off |
 | `SSO_MODE`, `PORTAL_URL` | See above |
+| `OIDC_REQUIRED_ROLE` | Optional. The app's own client role a person needs to sign in; defaults to `"access"`. See below |
+
+### Who can sign in
+
+Keycloak lets anyone who can sign in to the realm through to every app in it,
+and with a hub that's everyone in `user-hub`. So `KeycloakOIDCBackend`
+refuses sign-in unless the person's access token has the role
+`OIDC_REQUIRED_ROLE` (default `"access"`) on the app's own client
+(`OIDC_RP_CLIENT_ID`). The portal's users groups grant `<client>/access`.
+
+- The client's default scopes must include `roles`, so the token carries
+  `resource_access`. A client's own roles are in its tokens even with full
+  scope off.
+- Refused sign-ins fail like any other mozilla-django-oidc failure: the
+  browser goes to `LOGIN_REDIRECT_URL_FAILURE` and the reason is logged as a
+  warning.
+- It's checked at sign-in only. Someone whose role is removed keeps their
+  Django session until it ends or a back-channel logout ends it.
+- An app that really is open to everyone in the realm sets
+  `OIDC_REQUIRED_ROLE = None`; check `oidc_common.W002` then warns.
+
+### Hub and spoke
+
+Each app signs in to its own spoke realm, such as `GCU`. The spoke sends the
+browser on to the `user-hub` realm, where people have their one account and
+password, and back again. The app never talks to the hub:
+
+- `REALM_URL` and every `OIDC_OP_*` endpoint use the spoke realm, never
+  `user-hub`. Tokens and logout tokens are issued by the spoke.
+- `sub` is the person's account in the spoke. It's created the first time they
+  sign in through the hub, so it's new for everyone after the move to the hub,
+  and an app can't add someone to a group before their first sign-in. The
+  portal can invite them instead: it makes their hub account and a linked
+  spoke account straight away.
+- Signing out of the hub ends every spoke session, and each spoke sends its
+  apps a back-channel logout, which `/oidc/backchannel-logout/` handles.
 
 `mozilla_django_oidc` also needs `OIDC_OP_AUTHORIZATION_ENDPOINT`,
 `OIDC_OP_TOKEN_ENDPOINT` and `OIDC_OP_USER_ENDPOINT`.

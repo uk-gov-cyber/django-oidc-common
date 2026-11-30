@@ -8,6 +8,6 @@ class OidcCommonConfig(AppConfig):
     def ready(self):
         from django.contrib.auth.signals import user_logged_in
 
-        from . import signals
+        from . import checks, signals  # noqa: F401 - registers the checks
 
         user_logged_in.connect(signals.record_oidc_session)
