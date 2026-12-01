@@ -8,7 +8,7 @@ from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from .backchannel import InvalidLogoutToken, verify_logout_token
 from .models import OIDCSession
@@ -48,7 +48,15 @@ def _post_logout_redirect_uri(request):
     return request.build_absolute_uri(reverse("logged_out"))
 
 
+@require_http_methods(["GET", "HEAD", "POST"])
 def logout(request):
+    # Signing out is a POST with a CSRF token, so another site can't sign
+    # people out with a link or an <img> (logout CSRF). A GET - an app's old
+    # "Log out" link, or a bookmark - only shows a page with the button that
+    # posts.
+    if request.method != "POST":
+        return render(request, "oidc_common/logout.html")
+
     # Grab the id_token before flushing the session - Keycloak needs it
     # (id_token_hint) to know which SSO session to end.
     id_token = request.session.get("oidc_id_token")

@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.exceptions import ImproperlyConfigured
+from django.test import Client
 
 from oidc_common.models import OIDCSession
 
@@ -23,14 +24,14 @@ def test_logout_both_mode_returns_to_logged_out_page(client):
     session["oidc_id_token"] = "the-id-token"
     session.save()
 
-    params = _logout_redirect_params(client.get("/logout/"))
+    params = _logout_redirect_params(client.post("/logout/"))
 
     assert params["post_logout_redirect_uri"] == ["http://testserver/logged-out/"]
     assert params["id_token_hint"] == ["the-id-token"]
 
 
 def test_logout_without_id_token_omits_hint(client):
-    params = _logout_redirect_params(client.get("/logout/"))
+    params = _logout_redirect_params(client.post("/logout/"))
     assert "id_token_hint" not in params
 
 
@@ -38,7 +39,7 @@ def test_logout_sso_only_mode_returns_to_portal(client, settings):
     settings.SSO_MODE = "sso_only"
     settings.PORTAL_URL = "https://portal.example.test/"
 
-    params = _logout_redirect_params(client.get("/logout/"))
+    params = _logout_redirect_params(client.post("/logout/"))
 
     assert params["post_logout_redirect_uri"] == ["https://portal.example.test/"]
 
@@ -47,20 +48,43 @@ def test_logout_sso_only_mode_requires_portal_url(client, settings):
     settings.SSO_MODE = "sso_only"
     settings.PORTAL_URL = None
     with pytest.raises(ImproperlyConfigured, match="PORTAL_URL"):
-        client.get("/logout/")
+        client.post("/logout/")
 
 
 def test_logout_rejects_unknown_mode(client, settings):
     settings.SSO_MODE = "sometimes"
     with pytest.raises(ImproperlyConfigured, match="SSO_MODE"):
-        client.get("/logout/")
+        client.post("/logout/")
 
 
 def test_logout_ends_local_session(client):
     user = get_user_model().objects.create_user("alice")
     client.force_login(user)
-    client.get("/logout/")
+    client.post("/logout/")
     assert "_auth_user_id" not in client.session
+
+
+def test_logout_link_only_asks(client):
+    user = get_user_model().objects.create_user("alice")
+    client.force_login(user)
+
+    response = client.get("/logout/")
+
+    assert response.status_code == 200
+    assert b'action="/logout/" method="post"' in response.content
+    assert b"csrfmiddlewaretoken" in response.content
+    assert client.session["_auth_user_id"] == str(user.pk)
+
+
+def test_logout_post_without_csrf_token_is_refused():
+    client = Client(enforce_csrf_checks=True)
+    user = get_user_model().objects.create_user("alice")
+    client.force_login(user)
+
+    response = client.post("/logout/")
+
+    assert response.status_code == 403
+    assert client.session["_auth_user_id"] == str(user.pk)
 
 
 def test_logged_out_page_renders(client):
