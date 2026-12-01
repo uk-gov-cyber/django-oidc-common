@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Back-channel logout survives a Keycloak key rotation** (security review
+  M7). Logout tokens are now checked by the new
+  `oidc_common.backchannel.LogoutTokenVerifier`. Before, the realm's keys
+  were fetched once per process, so after a rotation every logout was refused
+  and app sessions stayed alive. Keys are now cached for an hour and fetched
+  again on an unknown key id, at most once a minute. Tokens must also have
+  `iat`, be no more than 5 minutes old, and not be another kind of token. A
+  token with no `kid` now gets a 400, not a 500. `verify_logout_token(token)`
+  is unchanged.
+- `OIDCSession` rows are deleted once their Django session has ended or
+  they're older than the new `OIDC_SESSION_MAX_AGE` (default 10 hours): at
+  sign-in, at most hourly, and by the new `purge_oidc_sessions` management
+  command. No migrations.
+- `BearerTokenVerifier` keeps its keys in the new `oidc_common.jwks.JWKSKeys`,
+  shared with logout tokens. Its behaviour and arguments are unchanged.
 - **Changes who can sign in.** `KeycloakOIDCBackend` now refuses sign-in
   unless the access token has the client role `OIDC_REQUIRED_ROLE` (default
   `"access"`) on the app's own client. Before upgrading, check that everyone

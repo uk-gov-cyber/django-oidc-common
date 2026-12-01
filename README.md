@@ -123,6 +123,34 @@ mounted, whatever the mode. If no other app shares a session with this one,
 there is never an `OIDCSession` row for a notification to match, so it does
 nothing.
 
+### Checking logout tokens
+
+`oidc_common.backchannel.LogoutTokenVerifier` checks each logout token:
+
+- the signature, against the realm's signing keys. They're cached for an
+  hour, and fetched again when a token names a key id we don't have, so a
+  Keycloak key rotation needs no restart. That refetch happens at most once a
+  minute, so made-up key ids can't make the app call Keycloak on every
+  request;
+- `iss` is exactly `REALM_URL`, `aud` includes `OIDC_RP_CLIENT_ID`, and `iat`
+  is present and no more than 5 minutes old (plus a minute's leeway). `exp` is
+  checked if present; Keycloak may not send one;
+- it is a logout token: the back-channel logout event, no `nonce`, a `sub`
+  and/or `sid`, and no `typ` of another kind of token (`ID`, `Bearer`, ...).
+
+Anything else gets a 400. It reads no settings, so an app serving several
+realms can keep one per realm.
+
+### Tidying up `OIDCSession` rows
+
+Each sign-in adds a row. Rows whose Django session has ended, or older than
+`OIDC_SESSION_MAX_AGE` seconds (default 36000, Keycloak's default SSO
+session max lifespan of 10 hours), are deleted at sign-in, at most once an
+hour per process. `python manage.py purge_oidc_sessions` does the same, for a
+scheduled job. Only rows older than 5 minutes are checked against the
+sessions table, because a sign-in's session is saved only as its response
+goes out. With sessions that aren't in the database, only the age is used.
+
 ## Settings the app must provide
 
 The package reads these from `django.conf.settings`. Their values are
@@ -140,6 +168,7 @@ specific to each app:
 | `OIDC_USE_PKCE = True` | Required once Keycloak requires PKCE of the app's client (security review H3); harmless before. Check `oidc_common.W001` warns while it's off |
 | `SSO_MODE`, `PORTAL_URL` | See above |
 | `OIDC_REQUIRED_ROLE` | Optional. The app's own client role a person needs to sign in; defaults to `"access"`. See below |
+| `OIDC_SESSION_MAX_AGE` | Optional. Seconds before an `OIDCSession` row is deleted; defaults to `36000`. Set it to the realm's SSO Session Max |
 
 ### Who can sign in
 
