@@ -16,7 +16,7 @@ This repository incorportates common code will be incorporated into the applicat
 Add it to the app's `requirements.txt`, pinned to a release tag:
 
 ```
-django-oidc-common @ git+https://github.com/uk-gov-cyber/django-oidc-common.git@v0.2.0
+django-oidc-common @ git+https://github.com/uk-gov-cyber/django-oidc-common.git@v0.3.0
 ```
 
 This pulls in `Django`, `mozilla-django-oidc`, `PyJWT[crypto]` and `requests`
@@ -271,7 +271,7 @@ ruff check . && ruff format --check .
 ## Releasing
 
 1. Update `version` in `pyproject.toml` and add an entry to `CHANGELOG.md`.
-2. Merge to `main`, then tag the release: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Merge to `main`, then tag the release: `git tag v0.3.0 && git push origin v0.3.0`.
    CI checks that the tag matches the version in `pyproject.toml`.
 3. In each consuming app, change the `@vX.Y.Z` in `requirements.txt`.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Breaking: users are matched by `sub`, not email** (security review M8).
   A person's Django user is now the one whose username is their Keycloak
