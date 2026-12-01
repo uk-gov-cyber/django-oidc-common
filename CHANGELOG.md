@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Changes who can sign in.** `KeycloakOIDCBackend` now refuses sign-in
   unless the access token has the client role `OIDC_REQUIRED_ROLE` (default
