@@ -168,6 +168,7 @@ specific to each app:
 | `OIDC_USE_PKCE = True` | Required once Keycloak requires PKCE of the app's client (security review H3); harmless before. Check `oidc_common.W001` warns while it's off |
 | `SSO_MODE`, `PORTAL_URL` | See above |
 | `OIDC_REQUIRED_ROLE` | Optional. The app's own client role a person needs to sign in; defaults to `"access"`. See below |
+| `OIDC_LINK_LEGACY_USERS` | Optional, `False`. Only while upgrading from 0.2: see [Upgrading from 0.2 or earlier](#upgrading-from-02-or-earlier) |
 | `OIDC_SESSION_MAX_AGE` | Optional. Seconds before an `OIDCSession` row is deleted; defaults to `36000`. Set it to the realm's SSO Session Max |
 
 ### Who can sign in
@@ -188,6 +189,37 @@ refuses sign-in unless the person's access token has the role
   Django session until it ends or a back-channel logout ends it.
 - An app that really is open to everyone in the realm sets
   `OIDC_REQUIRED_ROLE = None`; check `oidc_common.W002` then warns.
+
+### Who a user is
+
+A person's Django user is the one whose username is their Keycloak account's
+`sub`, which never changes and is never reused. Their email address doesn't
+decide it, because an address can change or later belong to someone else
+(security review M8). So:
+
+- a new person gets a new user named by their `sub`;
+- the same `sub` is always the same user, whatever their email is now;
+- someone given an old address gets their own new user, not the old one;
+- local users made with `createsuperuser` and the like are never matched.
+
+Sign-in also needs a verified email (`email_verified` true) and userinfo about
+the same person as the ID token. Email, first name and last name are copied
+onto the user at each sign-in, for display. `OIDC_USERNAME_ALGO` is ignored.
+
+#### Upgrading from 0.2 or earlier
+
+Users made by 0.2 were named with a hash of their email. Without help, each
+person would get a new, empty user at their next sign-in. To keep their old
+ones:
+
+1. Set `OIDC_LINK_LEGACY_USERS = True` and deploy. At each person's first
+   sign-in, the old user made for their verified email gets their `sub`.
+   Check `oidc_common.W003` warns while it's on.
+2. `python manage.py oidc_legacy_users` lists old users not yet linked.
+3. Once everyone who still needs access has signed in, run
+   `python manage.py oidc_legacy_users --deactivate`, remove the setting, and
+   deploy. Leaving it on would let a new holder of an old address take over
+   the old user.
 
 ### Hub and spoke
 

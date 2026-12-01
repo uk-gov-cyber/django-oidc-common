@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Breaking: users are matched by `sub`, not email** (security review M8).
+  A person's Django user is now the one whose username is their Keycloak
+  `sub`. Before, it was the one with their email address, so a new holder of
+  an old address, or someone who changed their address to another's, signed in
+  as that user. Sign-in also needs `email_verified` true, and userinfo whose
+  `sub` matches the ID token. Email and names are copied onto the user at each
+  sign-in. `OIDC_USERNAME_ALGO` is now ignored. **Upgrading:** set
+  `OIDC_LINK_LEGACY_USERS = True` until everyone has signed in once, so each
+  old user is linked to its person; see the README's "Upgrading from 0.2 or
+  earlier". New management command `oidc_legacy_users`, and new check
+  `oidc_common.W003`, a warning while linking is on. No migrations.
 - **Back-channel logout survives a Keycloak key rotation** (security review
   M7). Logout tokens are now checked by the new
   `oidc_common.backchannel.LogoutTokenVerifier`. Before, the realm's keys
