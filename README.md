@@ -6,6 +6,10 @@ Django apps login 'session tracking', 'logout', and 'OIDC back-channel logout'.
 With it, a new app chooses how it is reached with one setting, instead of
 copying the login and logout code.
 
+New to Keycloak? Start with [Signing users in](docs/Signing%20users%20in.md), a
+step-by-step guide to adding sign-in, sign-out and API token checks to a
+Django app.
+
 # PUBLIC
 ```
 This repository incorportates common code will be incorporated into the applications using the GCU authentication flow and therefore MUST be public.
