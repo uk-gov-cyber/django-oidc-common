@@ -1,12 +1,12 @@
 # Signing users in with django-oidc-common
 
-This guide is for Python and Django developers who need their application to sign people in through our Keycloak, but have never used Keycloak. It explains the few Keycloak ideas you need, then walks through wiring this package, `django-oidc-common`, into a Django app. By the end, your app will:
+This guide is for Python and Django developers who need their application to sign people in through  Keycloak, but have never used Keycloak. It explains the few Keycloak principals you need, then walks through wiring this package, `django-oidc-common`, into a Django app. By the end, your app will:
 
 - send people to Keycloak to sign in, and let in only those given access to your app;
 - sign people out properly, including when they sign out somewhere else;
 - optionally, accept calls from other services that present a Keycloak access token.
 
-You don't write any sign-in code yourself. The package and its dependency `mozilla-django-oidc` do it. You add settings, URLs and a few lines of view code.
+The app developer does not write any sign-in code, the package and its dependency `mozilla-django-oidc` are available and all the developer needs to do is add settings, URLs and a few lines of view code.
 
 **Contents**
 
@@ -24,15 +24,15 @@ You don't write any sign-in code yourself. The package and its dependency `mozil
 | Term | What it means for you |
 | --- | --- |
 | **Keycloak** | The service that holds people's accounts and passwords and checks them. Your app never sees a password. |
-| **Realm** | A separate set of accounts, applications and settings inside Keycloak, such as `GCU`. Your app belongs to one realm. |
-| **Client** | Your application's registration in a realm. It has a **Client ID** (its name, such as `my-app-client`) and a **client secret** (a password for the app itself). |
-| **Token** | A signed message from Keycloak saying who the person is and what they may do. Your app checks the signature, so it can't be forged. |
-| **OpenID Connect (OIDC)** | The standard way apps and Keycloak talk. The package handles it. |
+| **Realm** | A separate set of accounts, applications and settings inside Keycloak, such as `MY-APP`. Your app belongs to one realm. |
+| **Client** | Your application's registration in a realm. It has a **Client ID** (its name, such as `my-app-client`) and a **client secret** (a password for the app). |
+| **Token** | A signed message from Keycloak identiofying the person and what they may do. Your app checks the signature, so it can't be forged. |
+| **OpenID Connect (OIDC)** | The standard way apps and Keycloak communicate handled by the package. |
 
 ### What happens when someone signs in
 
-1. The person opens your app. It sees they aren't signed in and sends their browser to Keycloak.
-2. Keycloak shows its sign-in page. With our **hub and spoke** set-up, your realm (the spoke) passes them on to the `user-hub` realm, where everyone has their one account and password, and back again. Your app never deals with the hub.
+1. A user opens the app. It confirms they aren't signed in and sends their browser to Keycloak.
+2. Keycloak shows its sign-in page. With our **hub and spoke** set-up, your realm (`my-app`) passes them on to the `user-hub` realm, where everyone has their one account and password, and back again. Your app never deals with the hub.
 3. Keycloak sends the browser back to your app's `/oidc/callback/` address with a one-time code.
 4. Your app swaps that code for tokens, server to server, using its client secret.
 5. The package checks the tokens, checks the person has the `access` role on your client, and signs them in to a normal Django session. `request.user` is now set.
@@ -56,9 +56,17 @@ sequenceDiagram
 
 Only step 8 needs your client secret, and it happens between your server and Keycloak, never in the browser.
 
-## Before you start: get a Keycloak client
+## Prerequisite : Domain registration
 
-Your app needs its own client in Keycloak before any code will work. You don't set this up in Keycloak yourself; you request it on the portal.
+1. Any new root domain must first be registered with keycloak; this can be a full domain name if that is the only use of that dommain in keycloak. 
+This must be registered in keycloak by a keycloak admin.
+2. For security purposes the app public address must be registered with the SSO infrastructre.
+The address is added to the cloudfront/waf allow lists by the infrastructure team.
+
+
+## Prerequisite : get a Keycloak client
+
+Your app needs its own client in Keycloak before any code will work. You don't set this up in Keycloak yourself; you request it on the portal or via a keycloak administrator.
 
 1. Sign in to the portal, `https://sso.gcu.service.security.gov.uk`, and choose **Create new client**.
 2. Fill in the form:
@@ -74,10 +82,10 @@ You then have everything the code needs:
 | You need | Example | Where it comes from |
 | --- | --- | --- |
 | Keycloak address | `https://gcu.service.security.gov.uk` | Fixed per environment |
-| Realm | `GCU` | Shown on the approved request |
+| Realm | `MY-APP` | Shown on the approved request |
 | Client ID | `my-app-client` | What you asked for |
 | Client secret | a long random string | **Reveal the secret**, once |
-| Issuer (`REALM_URL`) | `https://gcu.service.security.gov.uk/realms/GCU` | Keycloak address + `/realms/` + realm |
+| Issuer (`REALM_URL`) | `https://gcu.service.security.gov.uk/realms/MY-APP` | Keycloak address + `/realms/` + realm |
 
 Approval also creates a role, `access`, on your client, and two groups: `my-app-client-users` (people who may use the app) and `my-app-client-admins` (people who manage it). Your first admin adds and invites users on the portal, from your app's card → **Admin → Users and admins**. Until someone is in the users group, they can't sign in to your app, however valid their account is.
 
@@ -106,7 +114,7 @@ import os
 
 # --- Your app's values -------------------------------------------------
 KEYCLOAK_BASE_URL = os.environ.get("KEYCLOAK_BASE_URL", "https://gcu.service.security.gov.uk")
-KEYCLOAK_REALM = os.environ.get("KEYCLOAK_REALM", "GCU")
+KEYCLOAK_REALM = os.environ.get("KEYCLOAK_REALM", "MY-APP")
 OIDC_RP_CLIENT_ID = os.environ["OIDC_RP_CLIENT_ID"]          # e.g. "my-app-client"
 OIDC_RP_CLIENT_SECRET = os.environ["OIDC_RP_CLIENT_SECRET"]  # from your secret store
 
@@ -270,7 +278,7 @@ from oidc_common.bearer import BearerTokenVerifier, bearer_token_required
 
 # Build it once, at import time: it caches Keycloak's signing keys.
 verifier = BearerTokenVerifier(
-    issuer=settings.REALM_URL,            # https://gcu.service.security.gov.uk/realms/GCU
+    issuer=settings.REALM_URL,            # https://gcu.service.security.gov.uk/realms/MY-APP
     audience=settings.OIDC_RP_CLIENT_ID,  # your API's own Client ID
 )
 
@@ -312,7 +320,7 @@ The calling service uses the **client credentials** grant: it signs in as itself
 ```python
 import requests
 
-TOKEN_URL = "https://gcu.service.security.gov.uk/realms/GCU/protocol/openid-connect/token"
+TOKEN_URL = "https://gcu.service.security.gov.uk/realms/MY-APP/protocol/openid-connect/token"
 
 def get_token():
     resp = requests.post(TOKEN_URL, data={
@@ -344,7 +352,7 @@ Develop against the **non-production** Keycloak, `https://gcu.nonprod.security.g
 
     ```
     KEYCLOAK_BASE_URL=https://gcu.nonprod.security.gov.uk
-    KEYCLOAK_REALM=GCU
+    KEYCLOAK_REALM=MY-APP
     OIDC_RP_CLIENT_ID=my-app-client
     OIDC_RP_CLIENT_SECRET=<the non-production secret>
     ```
