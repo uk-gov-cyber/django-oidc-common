@@ -334,7 +334,8 @@ Give the scope only to the clients that should call the API.
 
 `oidc_common.users` lets an app that has a **realm of its own** (such as
 `sso-test`) invite and remove its users from its backend, with no admin
-signed in. It talks to Keycloak's Admin API directly, as two service accounts
+signed in. The step-by-step guide, with examples, is
+[Adding standalone app accounts to Keycloak](docs/Adding%20standalone%20app%20accounts%20to%20Keycloak.md). It talks to Keycloak's Admin API directly, as two service accounts
 whose rights stop at the app's own groups:
 
 | Account | Realm | May |
