@@ -210,7 +210,9 @@ def app_admin_required(view):
             raise PermissionDenied
         return view(request, *args, **kwargs)
     return wrapper
-``` Only use `client_roles()` like this, on the token the backend has just fetched; never on a token from a request header.
+```
+
+Only use `client_roles()` like this, on the token the backend has just fetched; never on a token from a request header.
 
 ## 5. Invite someone
 
