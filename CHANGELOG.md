@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- **New: `oidc_common.users`**, for an app with a realm of its own to invite
+  and remove its users from its backend, with no admin signed in.
+  `AppUsers.invite()` finds or creates the person's hub sign-in, creates their
+  account in the app's realm already in `<client>-users`, links the two and
+  sends the hub's set-up email if needed, undoing its own changes if a step
+  fails. `AppUsers.remove()` takes access away and deletes the realm account
+  if nothing else uses it. It never touches hub accounts it didn't just make,
+  or anyone in `<client>-admins`. Needs the realm set up as a self-service app
+  in keycloak-sso. No new dependencies, no migrations, nothing changes for
+  apps that don't use it.
+
 ## 0.3.0
 
 - **Breaking: users are matched by `sub`, not email** (security review M8).

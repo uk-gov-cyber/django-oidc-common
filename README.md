@@ -71,6 +71,9 @@ the secret out: the `if` skips it and the install works without a token.
 - `oidc_common.bearer`: `BearerTokenVerifier` and `bearer_token_required`,
   for views called by other apps with a Keycloak access token. See
   [APIs called with a bearer token](#apis-called-with-a-bearer-token).
+- `oidc_common.users`: `AppUsers`, for an app with a realm of its own to
+  invite and remove its users from its backend. See
+  [Inviting and removing users](#inviting-and-removing-users).
 - `oidc_common.views` and `oidc_common.urls`: the `logout`, `logged_out` and
   `backchannel_logout` views, mounted at `/logout/`, `/logged-out/` and
   `/oidc/backchannel-logout/`.
@@ -326,3 +329,78 @@ Keycloak setup for the calling app:
    `scope=things:create`).
 
 Give the scope only to the clients that should call the API.
+
+## Inviting and removing users
+
+`oidc_common.users` lets an app that has a **realm of its own** (such as
+`sso-test`) invite and remove its users from its backend, with no admin
+signed in. It talks to Keycloak's Admin API directly, as two service accounts
+whose rights stop at the app's own groups:
+
+| Account | Realm | May |
+| --- | --- | --- |
+| The app's client (`OIDC_RP_CLIENT_ID`) | The app's realm | Create, link, add, remove and delete members of `<client>-users`. Nothing about `<client>-admins` |
+| A hub client (`OIDC_HUB_CLIENT_ID`) | `user-hub` | Find people by email; create and email hub accounts in `OIDC_HUB_MANAGED_GROUP` only |
+
+The realm must be set up as a self-service app in keycloak-sso first: see
+`docs/Keycloak-Management/App self-service users.md` there, and prove it with
+`scripts/self_service_check.py`. Without that set-up, Keycloak refuses every
+change with 403.
+
+```python
+# settings.py, besides the sign-in settings above
+KEYCLOAK_ADMIN_URL = "https://gcuadmins.gcu.service.security.gov.uk"
+OIDC_HUB_CLIENT_ID = "my-app-hub"
+OIDC_HUB_CLIENT_SECRET = os.environ["OIDC_HUB_CLIENT_SECRET"]
+OIDC_HUB_MANAGED_GROUP = "my-app-client-managed"
+```
+
+```python
+from oidc_common.users import AppUsers, KeycloakError, UserAdminError
+
+users = AppUsers.from_settings()  # build once; it caches its tokens
+
+try:
+    result = users.invite("jo@example.gov.uk", "Jo", "Bloggs")
+except UserAdminError as e:  # refused here; str(e) is safe to show
+    ...
+except KeycloakError as e:  # Keycloak refused or failed; e.status, e.detail
+    ...
+
+users.remove(result.user_id)
+users.members()  # the people with access
+```
+
+`invite()` returns an `InviteResult` with the person's `user_id` in the app's
+realm and an `outcome`:
+
+| Outcome | Meaning |
+| --- | --- |
+| `INVITED` | New sign-in made; `user-hub` emailed them to verify their address and set a password |
+| `REINVITED` | They had a sign-in that was never set up; emailed again |
+| `GRANTED` | They already had a sign-in; access given, no email |
+| `ALREADY` | They already had access; nothing changed |
+
+It refuses to link to a hub account with a password but an unverified
+address, because that may not be the inbox owner's (security review M5). If a
+step fails, it deletes what it created in that call and raises the original
+error.
+
+`remove(user_id)` returns `DELETED` (the account was used only for this app,
+so it's deleted), `REMOVED` (access taken away; the account is kept for its
+other groups) or `NOT_MEMBER`. It refuses admins: an admin removes another
+admin on the portal or in the console. It never deletes or changes the
+person's hub sign-in, which other realms may use; unused hub accounts are
+tidied up centrally.
+
+**What the app must still do:**
+
+- Check that whoever asks may invite or remove, and log who asked and what
+  was done.
+- Decide which email domains may be invited.
+- Keep both client secrets in a secret store.
+- Call from addresses the admin hostname's firewall allows: the app's NAT
+  gateways, registered with the platform team.
+
+Without Django settings, build it from the parts: `AdminApi` for each realm,
+`DirectHub` for the hub side, and `AppUsers(realm_api, client_id, hub)`.
