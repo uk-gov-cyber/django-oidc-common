@@ -92,7 +92,7 @@ Four files change: `requirements.txt`, `settings.py`, `urls.py` and a `base.html
 Add it to `requirements.txt`, pinned to a release tag:
 
 ```
-django-oidc-common @ git+https://github.com/uk-gov-cyber/django-oidc-common.git@v0.3.0
+django-oidc-common @ git+https://github.com/uk-gov-cyber/django-oidc-common.git@v4.0
 ```
 
 This also installs `Django`, `mozilla-django-oidc`, `PyJWT[crypto]` and `requests`. Pin exact versions of those too, as the example app does. `pip` needs `git` available to install from a git URL; in a Docker image, install `git` before `pip install` and remove it afterwards. The [README](../README.md#private-repository-installing-in-docker) shows how.
@@ -416,7 +416,7 @@ Most problems are a setting that doesn't exactly match Keycloak. Look in your ap
 | `OIDC_REQUIRED_ROLE` | No | Client role needed to sign in; default `"access"` |
 | `OIDC_SESSION_MAX_AGE` | No | Seconds to keep sign-in records; default `36000` (10 hours) |
 
-This guide is for version 0.3.0. The package's [README](../README.md) has the full detail, including upgrading from 0.2.
+This guide is for version 0.4.0. The package's [README](../README.md) has the full detail, including upgrading from 0.2.
 
 ### Glossary
 
