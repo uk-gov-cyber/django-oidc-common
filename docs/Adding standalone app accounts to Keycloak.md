@@ -421,6 +421,8 @@ If the address isn't registered, Keycloak refuses to send the email. The invite 
 
 `DirectHub` also takes `setup_actions` (default `("VERIFY_EMAIL", "UPDATE_PASSWORD")`) and `setup_lifespan` in seconds: how long the email's link works. The default is 7 days.
 
+**If your app's people sign in with a code sent by email** (keycloak-sso's `docs/Keycloak-Management/Setting up an app to sign in with an email code.md`), they never need a password. Pass `setup_actions=("VERIFY_EMAIL",)`, so the invite email only asks them to verify their address. They can also skip the email and sign in with a code, which verifies it anyway. [Using only email verification.md](Using%20only%20email%20verification.md) has a complete example.
+
 ## 9. Test it
 
 **Unit tests:** replace `app_users()` with a mock, so tests never call Keycloak:

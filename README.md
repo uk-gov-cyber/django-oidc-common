@@ -10,6 +10,9 @@ New to Keycloak? Start with [Signing users in](docs/Signing%20users%20in.md), a
 step-by-step guide to adding sign-in, sign-out and API token checks to a
 Django app.
 
+If your app's users sign in only with a code emailed to them, with no
+password, see [Using only email verification](docs/Using%20only%20email%20verification.md).
+
 # PUBLIC
 ```
 This repository incorportates common code will be incorporated into the applications using the GCU authentication flow and therefore MUST be public.

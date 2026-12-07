@@ -8,6 +8,8 @@ This guide is for Python and Django developers who need their application to sig
 
 The app developer does not write any sign-in code, the package and its dependency `mozilla-django-oidc` are available and all the developer needs to do is add settings, URLs and a few lines of view code.
 
+If your app's users will sign in only with a code emailed to them, with no password, follow [Using only email verification.md](Using%20only%20email%20verification.md) instead.
+
 **Contents**
 
 1. [Keycloak in five ideas](#keycloak-in-five-ideas)
