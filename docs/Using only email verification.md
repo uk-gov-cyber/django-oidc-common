@@ -1,6 +1,6 @@
 # Using only email verification
 
-This guide is for developers of a Django app whose users sign in **only with a code sent to their email address**. They never have a password. They enter their address, Keycloak emails them a six-digit code, and they type it in.
+This guide is for developers of a Django app whose users sign in **only with a code sent to their email address**. They never have a password. They enter their address, Keycloak emails them an eight-digit code, and they type it in.
 
 **Keycloak does all of that.** The email page, the code, the email itself and the checks all belong to Keycloak. Your app uses django-oidc-common exactly as a password app does, and never sees a code. What's different is:
 
@@ -61,8 +61,8 @@ What Keycloak does for you:
 
 | | |
 |---|---|
-| Codes | Six digits, valid for 10 minutes unless the administrator sets otherwise, usable once, only in the browser that asked |
-| Wrong codes | 5 per code, then a new code is needed. Repeated failures lock the account for a while, as wrong passwords do |
+| Codes | Eight digits, valid for 10 minutes unless the administrator sets otherwise, usable once, only in the browser that asked |
+| Wrong codes | 3 per code, then a new code is needed. Repeated failures lock the account for a while, as wrong passwords do. If there are a lot of wrong codes across the whole service, Keycloak stops making new accounts for up to 80 minutes; people who already have one can still sign in |
 | Too many emails | At most 5 codes per address per 15 minutes |
 | Doesn't reveal who has an account | The pages look the same whether or not the address has one |
 | New people (open apps) | Their account is made after they enter the code, not before. Keycloak asks their name once |
@@ -560,7 +560,7 @@ Then check each of these:
 - [ ] Enter your address. **"Check your email"** appears, and an email **"Your sign-in code"** arrives, usually within a minute.
 - [ ] Enter the code. If you're new to an open app, Keycloak asks your name, once. You land on `/home/` with your name and address.
 - [ ] `request.user.username` is a long ID, not your address.
-- [ ] A wrong code says **"That code isn't right"**. After 5, you need a new code: **"Send a new code"**.
+- [ ] A wrong code says **"That code isn't right"**. After 3, you need a new code: **"Send a new code"**.
 - [ ] **Sign out** lands on `/logged-out/`. Opening `/home/` again asks for an address and a new code.
 - [ ] With section 9: someone at another domain lands on your no-access page, and your log says `outside the allowed domains`.
 - [ ] Existing accounts only: someone without access lands on your no-access page, and your log says `lacks client role 'access'`.
@@ -576,8 +576,9 @@ Look in your app's log first: refused sign-ins are logged by `oidc_common.auth` 
 | A password page, not "Sign in with your email address" | Your realm isn't set to email codes, or you're pointing at the wrong realm or environment | Check `KEYCLOAK_REALM` and `KEYCLOAK_BASE_URL`; ask the administrator to check the realm's `sign_in` |
 | No email arrives | Delays at GOV.UK Notify; or the address may not sign in. Existing-accounts apps send nothing to addresses with no account; open apps only to the allowed domains | Wait a minute and use **Send a new code**. Check the address can sign in. Non-production Notify in trial mode only sends to its guest list: ask the administrator |
 | "You can't sign in to this service with that email address" | The address isn't at one of the realm's domains | Use an allowed address, or ask the administrator to change `domains` |
-| "We've sent too many codes to this address" | 5 codes in 15 minutes | Wait 15 minutes; use the newest code |
-| "Too many wrong codes for this address" | 10 wrong codes in 15 minutes | Wait 15 minutes |
+| "We've sent too many codes to this address" | 5 codes in 15 minutes | Wait 20 minutes; use the newest code |
+| "Too many wrong codes for this address" | 10 wrong codes in 15 minutes | Wait 20 minutes |
+| A **new** person gets no email on an open app, but people with accounts do | Keycloak has paused new accounts after a lot of wrong codes across the service, which looks like someone guessing | It resumes within 80 minutes. Tell the administrator; the alarm will already have told them |
 | "That code has expired" | Older than the code lifetime | **Send a new code** |
 | Lands on your no-access page; log says `lacks client role 'access'` | Existing accounts: they haven't been given access. Open: `default_roles` lacks the access role | Add them to `visitors-client-users`; or ask the administrator to check `default_roles` |
 | Lands on your no-access page; log says `outside the allowed domains` | Your section 9 check | As intended, if their address isn't allowed |
