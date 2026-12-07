@@ -78,6 +78,8 @@ What Keycloak does for you:
 
 Even in the open option, Keycloak still keeps an account for each person: it can't sign anyone in without one. Nobody has to create it; it appears the first time they enter a code.
 
+**The open option needs approval.** Because it lets anyone at the domains make an account, only realms the platform's owners have approved can use it, and only for the domains they approved. Ask for it with a reason, and the narrowest domains that will do. If it isn't approved, use existing accounts.
+
 ## 3. Ask the Keycloak administrator
 
 The administrator sets up your realm and client by following keycloak-sso's `docs/Keycloak-Management/Setting up an app to sign in with an email code.md`. Send them this, filled in:
