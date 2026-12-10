@@ -28,13 +28,12 @@ Audience mapper (usually on the client scope that carries the required scope)
 whose "Included client audience" is the API's own client.
 """
 
-import threading
-import time
 from functools import wraps
 
 import jwt
-import requests
 from django.http import JsonResponse
+
+from .jwks import JWKSKeys, SigningKeyError
 
 
 class InvalidBearerToken(Exception):
@@ -50,7 +49,7 @@ class BearerTokenVerifier:
 
     # Minimum seconds between JWKS refetches triggered by an unknown key id,
     # so tokens with made-up key ids can't make us hammer Keycloak.
-    REFRESH_COOLDOWN = 60
+    REFRESH_COOLDOWN = JWKSKeys.REFRESH_COOLDOWN
 
     def __init__(
         self,
@@ -68,45 +67,24 @@ class BearerTokenVerifier:
             raise ValueError("issuer and audience are both required")
         self.issuer = issuer.rstrip("/")
         self.audience = audience
-        self.jwks_url = jwks_url or f"{self.issuer}/protocol/openid-connect/certs"
         self.algorithms = list(algorithms)
-        self.verify_ssl = verify_ssl
         self.leeway = leeway
-        self.jwks_ttl = jwks_ttl
-        self.timeout = timeout
-        self._lock = threading.Lock()
-        self._keys = {}
-        self._fetched_at = 0.0
+        self.keys = JWKSKeys(
+            jwks_url or f"{self.issuer}/protocol/openid-connect/certs",
+            verify_ssl=verify_ssl,
+            ttl=jwks_ttl,
+            timeout=timeout,
+        )
 
-    def _fetch(self):
-        resp = requests.get(self.jwks_url, verify=self.verify_ssl, timeout=self.timeout)
-        resp.raise_for_status()
-        keys = {}
-        for jwk in resp.json().get("keys", []):
-            if jwk.get("kid") and jwk.get("use", "sig") == "sig":
-                keys[jwk["kid"]] = jwk
-        self._keys = keys
-        self._fetched_at = time.monotonic()
+    @property
+    def jwks_url(self):
+        return self.keys.jwks_url
 
     def _key(self, kid):
-        with self._lock:
-            age = time.monotonic() - self._fetched_at
-            if (
-                not self._keys
-                or age > self.jwks_ttl
-                or (kid not in self._keys and age > self.REFRESH_COOLDOWN)
-            ):
-                try:
-                    self._fetch()
-                except (requests.RequestException, ValueError) as exc:
-                    if not self._keys:
-                        raise InvalidBearerToken(
-                            "could not fetch the issuer's signing keys"
-                        ) from exc
-            jwk = self._keys.get(kid)
-        if jwk is None:
-            raise InvalidBearerToken("token signed with an unknown key")
-        return jwt.PyJWK(jwk).key
+        try:
+            return self.keys.key(kid)
+        except SigningKeyError as exc:
+            raise InvalidBearerToken(str(exc)) from exc
 
     def verify(self, token, scopes=()):
         """The token's claims if it's valid and has every scope in `scopes`."""

@@ -1,0 +1,52 @@
+/* Inline code: `like this` */
+code {
+  background-color: transparent !important;
+  color: #000 !important;
+  font-weight: 700 !important;
+  padding: 0 !important;
+  border: none !important;
+}
+
+/* Don't restyle code blocks, only inline code */
+pre code {
+  background-color: transparent !important;
+  color: inherit !important;
+  border: none;
+  font-weight: normal !important;
+}
+
+/* ==highlight== text, if you use it */
+mark {
+  background-color: transparent !important;
+  color: #000 !important;
+  font-weight: 700 !important;
+  padding: 0 2px;
+}
+
+/* Make sure backgrounds survive the print engine */
+* {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+/* First table only (the wide 4-column one): equal-width columns that fit the
+   page, with long unbroken values (inline code, secret names) wrapping instead
+   of pushing columns off the right edge. Other tables keep the default look. */
+table:first-of-type {
+  width: 100% !important;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.75em;
+}
+table:first-of-type th,
+table:first-of-type td {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: top;
+  padding: 4px 6px !important;
+}
+table:first-of-type td code,
+table:first-of-type th code {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}

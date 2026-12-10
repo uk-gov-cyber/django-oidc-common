@@ -36,7 +36,7 @@ def _jwks(*pairs):
 @pytest.fixture
 def fetch(key):
     """Patches the JWKS fetch; .return_value.json.return_value is the served JWKS."""
-    with mock.patch("oidc_common.bearer.requests.get") as get:
+    with mock.patch("oidc_common.jwks.requests.get") as get:
         get.return_value.json.return_value = _jwks((KID, key))
         yield get
 
@@ -119,7 +119,7 @@ def test_unknown_kid_refetches_once_then_cools_down(fetch, verifier, key):
     assert fetch.call_count == 1
     new = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     fetch.return_value.json.return_value = _jwks((KID, key), ("rotated", new))
-    verifier._fetched_at -= BearerTokenVerifier.REFRESH_COOLDOWN + 1
+    verifier.keys._fetched_at -= BearerTokenVerifier.REFRESH_COOLDOWN + 1
     assert verifier.verify(make(new, kid="rotated"))["sub"] == "sa-1"
     assert fetch.call_count == 2
     with pytest.raises(InvalidBearerToken, match="unknown key"):

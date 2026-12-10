@@ -47,7 +47,9 @@ def _sign_in(access_token):
         "mozilla_django_oidc.auth.OIDCAuthenticationBackend.get_or_create_user",
         return_value="user",
     ) as parent:
-        result = backend.get_or_create_user(access_token, "it", {"sid": "s1", "sub": "u1"})
+        result = backend.get_or_create_user(
+            access_token, "it", {"sid": "s1", "sub": "u1"}
+        )
     return request, parent, result
 
 
