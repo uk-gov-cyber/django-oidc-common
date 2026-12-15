@@ -5,7 +5,7 @@ This guide is for developers of a **standalone app**: a Django app with a Keyclo
 It assumes:
 
 - sign-in already works, as in [Signing users in.md](Signing%20users%20in.md);
-- a Keycloak admin has set the app up as a self-service app, as in `keycloak-sso/docs/Keycloak-Management/Adding a standalone app and realm to Keycloak.md`, and given you the names and two secrets listed in [Settings](#2-settings).
+- a Keycloak admin has set the app up as a self-service app, as in `keycloak-sso/docs/1. Keycloak Management/Adding an app and realm to Keycloak.md`, and given you the names and two secrets listed in [Settings](#2-settings).
 
 The examples use the realm `my-app`, the client `my-app-client` and the hub client `my-app-hub`. Use your own.
 
